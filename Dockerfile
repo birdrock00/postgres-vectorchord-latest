@@ -22,18 +22,32 @@ ARG VCHORD_DEB_NAME=""
 ARG VCHORD_PRELOAD=vector
 ENV SHARED_PRELOAD_LIBRARIES=$VCHORD_PRELOAD
 
-# Install pgvector, PostGIS, and (optionally) the VectorChord .deb.
+# pgvector: built from SOURCE at PGVECTOR_VERSION, not from apt. The PGDG
+# trixie repo still only ships 0.8.x for postgresql-19, so apt cannot provide
+# the 1.0 line yet. When PGDG catches up (or you want a different version),
+# just bump the ARG - no other change needed.
+# PostGIS stays on apt (postgresql-<major>-postgis-3), and the VectorChord
+# .deb stays optional via the build args above.
 # PG_MAJOR is an environment variable set in the official postgres image (e.g., "19");
-# this ensures we install extension packages matching the postgres version.
+# this ensures we build/install against the matching postgres version.
+ARG PGVECTOR_VERSION=v1.0.0
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        postgresql-${PG_MAJOR}-pgvector postgresql-${PG_MAJOR}-postgis-3 wget && \
+        postgresql-${PG_MAJOR}-postgis-3 \
+        build-essential git ca-certificates \
+        postgresql-server-dev-${PG_MAJOR} wget && \
+    git clone --depth 1 --branch ${PGVECTOR_VERSION} \
+        https://github.com/pgvector/pgvector.git /tmp/pgvector && \
+    make -C /tmp/pgvector PG_CONFIG=/usr/lib/postgresql/${PG_MAJOR}/bin/pg_config && \
+    make -C /tmp/pgvector PG_CONFIG=/usr/lib/postgresql/${PG_MAJOR}/bin/pg_config install && \
+    rm -rf /tmp/pgvector && \
     if [ -n "$VCHORD_DEB_URL" ]; then \
         wget -q -O "/tmp/${VCHORD_DEB_NAME}" "$VCHORD_DEB_URL" && \
         apt-get install -y "/tmp/${VCHORD_DEB_NAME}" && \
         rm -f "/tmp/${VCHORD_DEB_NAME}"; \
     fi && \
-    apt-get purge -y --auto-remove wget && \
+    apt-get purge -y --auto-remove build-essential git ca-certificates \
+        postgresql-server-dev-${PG_MAJOR} wget && \
     rm -rf /var/lib/apt/lists/*
 
 COPY docker-entrypoint-initdb.d/10-enable-postgis.sh /docker-entrypoint-initdb.d/10-enable-postgis.sh
