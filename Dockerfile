@@ -14,12 +14,13 @@ FROM postgres:19
 
 # pgvector: built from SOURCE at PGVECTOR_VERSION, not from apt. The PGDG
 # trixie repo still only ships 0.8.x for postgresql-19, so apt cannot provide
-# the 1.0 line yet. When PGDG catches up (or you want a different version),
-# just bump the ARG - no other change needed.
+# the 1.0 line yet. Pinned to 0.8.7 (the last 0.8.x release) on purpose:
+# immich only supports pgvector >=0.5 <1 and refuses to start against 1.0.0.
+# Bump the ARG when immich adds pgvector 1.0 support (or PGDG catches up).
 # PostGIS comes from apt (postgresql-<major>-postgis-3).
 # PG_MAJOR is an environment variable set in the official postgres image (e.g., "19");
 # this ensures we build/install against the matching postgres version.
-ARG PGVECTOR_VERSION=v1.0.0
+ARG PGVECTOR_VERSION=v0.8.7
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         postgresql-${PG_MAJOR}-postgis-3 \
